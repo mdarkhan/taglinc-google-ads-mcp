@@ -1,0 +1,54 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.mdarkhan/taglinc-google-ads-mcp",
+  "title": "TagLinc Google Ads",
+  "description": "Google Ads reports, diagnostics and approved campaign changes. Local-first.",
+  "websiteUrl": "https://taglinc.com",
+  "repository": {
+    "url": "https://github.com/mdarkhan/taglinc-google-ads-mcp",
+    "source": "github"
+  },
+  "version": "0.1.0",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "registryBaseUrl": "https://pypi.org",
+      "identifier": "taglinc-google-ads-mcp",
+      "version": "0.1.0",
+      "runtimeHint": "uvx",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "TAGLINC_GOOGLE_ADS_DEFAULT_CUSTOMER_ID",
+          "description": "Default Google Ads customer ID (10 digits) used when a tool call doesn't name one.",
+          "isRequired": false
+        },
+        {
+          "name": "TAGLINC_GOOGLE_ADS_LOGIN_CUSTOMER_ID",
+          "description": "Manager (MCC) account ID to act through, if any.",
+          "isRequired": false
+        },
+        {
+          "name": "TAGLINC_GOOGLE_ADS_CAPABILITIES",
+          "description": "Enabled tool groups. Writes are off unless you add create, update, budget, activate or delete.",
+          "isRequired": false,
+          "default": "read,analyze"
+        },
+        {
+          "name": "TAGLINC_GOOGLE_ADS_PROFILE",
+          "description": "Credential profile created with `taglinc-google-ads-mcp auth login`.",
+          "isRequired": false,
+          "default": "default"
+        },
+        {
+          "name": "TAGLINC_GOOGLE_ADS_DEMO",
+          "description": "Set to 1 to serve synthetic demo data without a Google account.",
+          "isRequired": false,
+          "default": "0"
+        }
+      ]
+    }
+  ]
+}

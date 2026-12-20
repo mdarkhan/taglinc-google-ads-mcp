@@ -1,0 +1,124 @@
+[project]
+name = "taglinc-google-ads-mcp"
+dynamic = ["version"]
+description = "TagLinc Google Ads MCP — open-source Model Context Protocol server for the Google Ads API"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+# TODO(owner): add a public contact email once chosen (blueprint §M decision 3).
+authors = [{ name = "TagLinc" }]
+keywords = [
+    "mcp",
+    "model-context-protocol",
+    "mcp-server",
+    "google-ads",
+    "ppc",
+    "gaql",
+    "advertising",
+    "ai-agents",
+]
+classifiers = [
+    "Development Status :: 2 - Pre-Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Typing :: Typed",
+]
+dependencies = [
+    "google-auth>=2.63,<3",
+    "google-auth-oauthlib>=1.5,<2",
+    "httpx>=0.29,<1",
+    "keyring>=25.7,<26",
+    "mcp>=2.3,<3",
+    "platformdirs>=4.14,<5",
+    "pydantic>=2.14,<3",
+    "requests>=2.32,<3",
+    "pyjwt[crypto]>=2.15,<3",
+    "starlette>=1.10,<2",
+    "uvicorn>=0.56,<1",
+]
+
+[project.scripts]
+taglinc-google-ads-mcp = "taglinc_google_ads_mcp.cli:main"
+
+[project.urls]
+Homepage = "https://taglinc.com"
+Repository = "https://github.com/mdarkhan/taglinc-google-ads-mcp"
+Issues = "https://github.com/mdarkhan/taglinc-google-ads-mcp/issues"
+Changelog = "https://github.com/mdarkhan/taglinc-google-ads-mcp/blob/main/CHANGELOG.md"
+
+[dependency-groups]
+dev = [
+    "hypothesis>=6.120,<7",
+    "mypy>=2.4,<3",
+    "pytest>=9.2,<10",
+    "pytest-asyncio>=1.5,<2",
+    "pytest-cov>=6",
+    "ruff>=0.17,<0.18",
+]
+
+[build-system]
+requires = ["hatchling>=1.33,<2"]
+build-backend = "hatchling.build"
+
+[tool.hatch.version]
+path = "src/taglinc_google_ads_mcp/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/taglinc_google_ads_mcp"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "tests", "docs", "README.md", "LICENSE", "CHANGELOG.md", "pyproject.toml"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "T20", "SIM", "RUF", "ASYNC", "PL"]
+# PLR0913/PLR0917: MCP tool functions take many keyword parameters by design (each is a
+# field of the tool's input schema).
+ignore = ["PLR2004", "PLR0913", "PLR0917"]
+
+[tool.ruff.lint.per-file-ignores]
+# Tests use fake canary credentials (S105/S106), local imports inside tests, and build
+# deliberately bad GAQL strings to check that the validator rejects them (S608).
+"tests/**" = ["S101", "S105", "S106", "S603", "S608", "PLR0913", "PLC0415"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+files = ["src", "tests"]
+
+[[tool.mypy.overrides]]
+module = ["google_auth_oauthlib.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+# google-auth / google-api-core exception constructors and keyring's base class are untyped.
+module = ["tests.*", "taglinc_google_ads_mcp.demo.*"]
+disallow_untyped_calls = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "-ra --strict-markers"
+markers = [
+    "live: calls real Google APIs with local credentials (never run in CI)",
+]
+
+[tool.coverage.run]
+source = ["taglinc_google_ads_mcp"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 85
+show_missing = true

@@ -1,0 +1,92 @@
+{
+  "manifest_version": "0.4",
+  "name": "taglinc-google-ads-mcp",
+  "display_name": "TagLinc Google Ads",
+  "version": "0.1.0",
+  "description": "Google Ads reports, diagnostics and (with your approval) campaign changes from any MCP client. Local-first, your own Google login.",
+  "long_description": "Open-source MCP server for the Google Ads API by TagLinc. Read-only by default; optional write tools (create, update, budget, enable/pause, remove) always preview changes and need your approval. After installing, connect Google with `taglinc-google-ads-mcp auth login` (see the documentation), or enable demo mode to try it without an account. No developer token is needed: Google retired them in September 2026. Not affiliated with Google.",
+  "author": {
+    "name": "TagLinc",
+    "url": "https://taglinc.com"
+  },
+  "homepage": "https://taglinc.com",
+  "documentation": "https://github.com/mdarkhan/taglinc-google-ads-mcp#readme",
+  "support": "https://github.com/mdarkhan/taglinc-google-ads-mcp/issues",
+  "icon": "icon.png",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mdarkhan/taglinc-google-ads-mcp"
+  },
+  "license": "MIT",
+  "keywords": [
+    "google-ads",
+    "ppc",
+    "gaql",
+    "advertising",
+    "mcp"
+  ],
+  "server": {
+    "type": "uv",
+    "entry_point": "src/taglinc_google_ads_mcp/__main__.py",
+    "mcp_config": {
+      "command": "uv",
+      "args": [
+        "run",
+        "--directory",
+        "${__dirname}",
+        "taglinc-google-ads-mcp"
+      ],
+      "env": {
+        "TAGLINC_GOOGLE_ADS_DEFAULT_CUSTOMER_ID": "${user_config.default_customer_id}",
+        "TAGLINC_GOOGLE_ADS_LOGIN_CUSTOMER_ID": "${user_config.login_customer_id}",
+        "TAGLINC_GOOGLE_ADS_CAPABILITIES": "${user_config.capabilities}",
+        "TAGLINC_GOOGLE_ADS_PROFILE": "${user_config.profile}",
+        "TAGLINC_GOOGLE_ADS_DEMO": "${user_config.demo}"
+      }
+    }
+  },
+  "user_config": {
+    "default_customer_id": {
+      "type": "string",
+      "title": "Default customer ID",
+      "description": "Google Ads account (10 digits, e.g. 123-456-7890) used when a request doesn't name one (optional).",
+      "required": false,
+      "default": ""
+    },
+    "login_customer_id": {
+      "type": "string",
+      "title": "Manager account ID",
+      "description": "Your Manager (MCC) account ID if you reach client accounts through it (optional).",
+      "required": false,
+      "default": ""
+    },
+    "capabilities": {
+      "type": "string",
+      "title": "Enabled tool groups",
+      "description": "read,analyze is read-only. Add create, update, budget, activate or delete to allow previewed changes that you approve.",
+      "required": false,
+      "default": "read,analyze"
+    },
+    "profile": {
+      "type": "string",
+      "title": "Credential profile",
+      "description": "Profile name used with `taglinc-google-ads-mcp auth login`.",
+      "required": false,
+      "default": "default"
+    },
+    "demo": {
+      "type": "boolean",
+      "title": "Demo mode",
+      "description": "Serve synthetic demo accounts instead of your Google Ads account.",
+      "required": false,
+      "default": false
+    }
+  },
+  "compatibility": {
+    "platforms": [
+      "darwin",
+      "win32",
+      "linux"
+    ]
+  }
+}

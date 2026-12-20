@@ -1,0 +1,54 @@
+name: Google Ads API sunset check
+
+# Monthly: compares the pinned API version (src/taglinc_google_ads_mcp/api/client.py) with
+# https://developers.google.com/google-ads/api/docs/sunset-dates and opens one issue when the
+# version sunsets within 90 days or is no longer listed. Reads a public page; no secrets.
+
+on:
+  schedule:
+    - cron: "17 6 1 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.12"
+      - name: Check the sunset date
+        id: check
+        run: |
+          set +e
+          message=$(uv run --no-project python scripts/check_api_sunset.py)
+          code=$?
+          echo "$message"
+          {
+            echo "code=$code"
+            echo "message<<EOF_MESSAGE"
+            echo "$message"
+            echo "EOF_MESSAGE"
+          } >> "$GITHUB_OUTPUT"
+          if [ "$code" = "2" ]; then exit 1; fi
+      - name: Open an issue (once)
+        if: steps.check.outputs.code == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MESSAGE: ${{ steps.check.outputs.message }}
+        run: |
+          title="Google Ads API version sunset approaching"
+          existing=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "in:title \"$title\"" --json number --jq 'length')
+          if [ "$existing" = "0" ]; then
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "$MESSAGE"
+          else
+            echo "An open issue already exists."
+          fi

@@ -1,0 +1,175 @@
+name: Release
+
+# Runs when a version tag (v1.2.3 or v1.2.3rc1) is pushed.
+# Publishing needs one-time setup by the maintainer (see docs/releasing.md):
+#   * PyPI / TestPyPI "trusted publisher" for this repository and workflow;
+#   * GitHub environments `pypi` and `testpypi` with a required reviewer.
+# No API tokens are stored: PyPI and the MCP Registry use GitHub OIDC.
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and verify
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      prerelease: ${{ steps.meta.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.12"
+      - name: Check tag, package, server.json, MCPB manifest, install scripts and changelog agree
+        id: meta
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          uv run python - <<'EOF'
+          import json, os, re, sys
+          import taglinc_google_ads_mcp
+          tag = os.environ["TAG"].removeprefix("v")
+          version = taglinc_google_ads_mcp.__version__
+          problems = []
+          if version != tag:
+              problems.append(f"tag {tag} != package version {version}")
+          base = re.sub(r"(rc|a|b)\d+$", "", tag)
+          server = json.load(open("server.json"))
+          if server["version"] != base or server["packages"][0]["version"] != base:
+              problems.append("server.json version mismatch")
+          if json.load(open("mcpb/manifest.json"))["version"] != base:
+              problems.append("mcpb/manifest.json version mismatch")
+          for script in ("scripts/install.sh", "scripts/install.ps1"):
+              # install.sh: ${TAGLINC_GOOGLE_ADS_VERSION:-X.Y.Z}  install.ps1: else { "X.Y.Z" }
+              if not re.search(r'(:-|")' + re.escape(base) + r'(\}|")', open(script).read()):
+                  problems.append(f"{script} default version is not {base}")
+          if f"## [{base}]" not in open("CHANGELOG.md").read():
+              problems.append(f"CHANGELOG.md has no '## [{base}]' section")
+          if problems:
+              sys.exit("Release blocked: " + "; ".join(problems))
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              out.write(f"version={tag}\n")
+              out.write(f"prerelease={'true' if base != tag else 'false'}\n")
+          EOF
+      - run: uv sync --locked
+      - run: uv run pytest -q -m "not live"
+      - name: Build wheel and sdist
+        run: uv build
+      - name: Build MCPB bundle (uv server type)
+        run: |
+          stage=$(mktemp -d)
+          cp mcpb/manifest.json mcpb/icon.png pyproject.toml uv.lock README.md LICENSE "$stage/"
+          cp -r src "$stage/src"
+          printf '.venv\n**/__pycache__\n' > "$stage/.mcpbignore"
+          npx -y @anthropic-ai/mcpb@2.1.2 validate "$stage/manifest.json"
+          npx -y @anthropic-ai/mcpb@2.1.2 pack "$stage" "dist/taglinc-google-ads-mcp-${{ steps.meta.outputs.version }}.mcpb"
+      - name: Checksums
+        working-directory: dist
+        run: sha256sum * > SHA256SUMS && cat SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  attest:
+    name: Build provenance
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: "dist/*"
+
+  github-release:
+    name: Draft GitHub release
+    needs: [build, attest]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          PRERELEASE: ${{ needs.build.outputs.prerelease }}
+        run: |
+          flags="--draft --verify-tag --generate-notes"
+          if [ "$PRERELEASE" = "true" ]; then flags="$flags --prerelease"; fi
+          gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --title "$TAG" $flags
+
+  testpypi:
+    name: Publish to TestPyPI (release candidates)
+    needs: [build, attest]
+    if: needs.build.outputs.prerelease == 'true'
+    runs-on: ubuntu-latest
+    environment: testpypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+      - run: rm -f dist/*.mcpb dist/SHA256SUMS
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          repository-url: https://test.pypi.org/legacy/
+
+  pypi:
+    name: Publish to PyPI
+    needs: [build, attest]
+    if: needs.build.outputs.prerelease == 'false'
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+      - run: rm -f dist/*.mcpb dist/SHA256SUMS
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+
+  mcp-registry:
+    name: Publish to the MCP Registry
+    needs: pypi
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install mcp-publisher v1.8.23
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v1.8.23 --repo modelcontextprotocol/registry \
+            --pattern 'mcp-publisher_linux_amd64.tar.gz' --dir /tmp/mcp-publisher
+          tar -xzf /tmp/mcp-publisher/mcp-publisher_linux_amd64.tar.gz -C /tmp/mcp-publisher
+      - name: Publish server.json
+        run: |
+          /tmp/mcp-publisher/mcp-publisher login github-oidc
+          /tmp/mcp-publisher/mcp-publisher publish
