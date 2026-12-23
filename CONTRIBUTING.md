@@ -17,6 +17,8 @@ uv run mypy
 
 ## Ground rules
 
+- **AI coding agents:** read [`AGENTS.md`](AGENTS.md) first; it lists the commands,
+  layout and invariants this project relies on.
 - **STDOUT is the MCP protocol.** Never `print()` in server code. Log through
   `taglinc_google_ads_mcp._logging.get_logger()`, which writes to stderr.
 - **No secrets anywhere:** not in code, tests, fixtures, logs, tool outputs or issues.

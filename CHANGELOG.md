@@ -6,6 +6,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Documentation
+- `AGENTS.md` with commands, layout, safety invariants and untrusted-content rules for AI
+  coding agents, plus a `CLAUDE.md` that imports it.
+
 ### Added
 - Project skeleton for TagLinc Google Ads MCP, an independent MCP server for the Google Ads API
   (milestone ADS-1): STDIO and optional Streamable HTTP transport, OAuth login with the single
